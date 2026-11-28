@@ -7,8 +7,19 @@ jobs:
       - uses: actions/checkout@v6
       - name: Preparar proyecto
         run: |
-          if ls *.zip >/dev/null 2>&1; then unzip -o -q '*.zip'; fi
-          if [ -f fondo.jpg ]; then cp fondo.jpg app/src/main/assets/; fi
+          echo "ARCHIVOS DEL REPOSITORIO:"
+          find . -type f -not -path './.git/*'
+          # Dos pasadas por si hay un ZIP dentro de otro
+          for i in 1 2; do
+            find . -iname '*.zip' -not -path './.git/*' -exec sh -c '[ -d "$1.d" ] || unzip -q "$1" -d "$1.d"' _ {} \;
+          done
+          DIR=$(find . -name settings.gradle -not -path './.git/*' -printf '%h\n' | head -n1)
+          if [ -z "$DIR" ] || [ ! -f "$DIR/app/build.gradle" ]; then
+            echo "::error::Falta el proyecto. Sube Soundtrack-PSP.zip al repositorio sin descomprimirlo."
+            exit 1
+          fi
+          if [ -f fondo.jpg ]; then cp fondo.jpg "$DIR/app/src/main/assets/"; fi
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -16,9 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-      - run: gradle assembleDebug --no-daemon
+      - name: Compilar
+        run: |
+          gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" Soundtrack.apk
       - uses: actions/upload-artifact@v7
         with:
           name: Soundtrack-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Soundtrack.apk
           if-no-files-found: error
