@@ -1,0 +1,24 @@
+name: Compilar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Preparar proyecto
+        run: |
+          if ls *.zip >/dev/null 2>&1; then unzip -o -q '*.zip'; fi
+          if [ -f fondo.jpg ]; then cp fondo.jpg app/src/main/assets/; fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Soundtrack-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
